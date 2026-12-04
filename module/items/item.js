@@ -1,4 +1,8 @@
 import { getLocalizedItemName } from "../system/item-localization.js";
+import {
+  defaultMagicCount,
+  storedMagicCount
+} from "./spell-memorization.js";
 
 const DEFAULT_ITEM_IMAGES = {
 
@@ -414,6 +418,11 @@ prepareDerivedData(){
     system.movable ??= {};
     system.movable.value ??= "";
     system.movable.value = String(system.movable.value ?? "");
+    system.magicCount ??= {};
+    const storedCount = storedMagicCount(this._source?.system);
+    system.magicCount.value = storedCount != null
+      ? storedCount
+      : defaultMagicCount(system.magicType?.value);
     system.lockRange ??= {};
     system.lockRange.value = !!system.lockRange?.value;
     system.projectile ??= {};
@@ -482,6 +491,15 @@ async _onCreate(data, options, userId) {
   const updates = {
     ...this._getItemDefaultUpdates()
   };
+
+  if (
+    this.type === "spell"
+    && storedMagicCount(this._source?.system) == null
+  ) {
+    updates["system.magicCount.value"] = defaultMagicCount(
+      this._source?.system?.magicType?.value
+    );
+  }
 
   // =========================
   // DEFAULT IMAGE

@@ -1,4 +1,10 @@
 import { SdpItemSheet } from "./item-sheet.js";
+import {
+  MEMORIZATION_XP_PER_MAGIC,
+  defaultMagicCount,
+  memorizationXpCost,
+  resolveMagicCount
+} from "./spell-memorization.js";
 
 function normalizeOvercastEffects(raw) {
   if (Array.isArray(raw)) {
@@ -87,6 +93,11 @@ export class SdpSpellSheet extends SdpItemSheet {
       normalizeOvercastEffects(
         this.document.system.overcastSpecialEffects?.value
       );
+
+    const magicCount = resolveMagicCount(this.document);
+    context.system.magicCount = { value: magicCount };
+    context.memorizationCost = memorizationXpCost(magicCount);
+    context.memorizationXpPerMagic = MEMORIZATION_XP_PER_MAGIC;
 
     context.system.ignoreArmor =
       !!this.document.system.ignoreArmor;
@@ -236,6 +247,21 @@ export class SdpSpellSheet extends SdpItemSheet {
     data.system.memorized.value =
       !!data.system.memorized?.value;
 
+    data.system.magicCount ??= {};
+    const rawCount = Number(data.system.magicCount.value);
+    data.system.magicCount.value = Number.isFinite(rawCount)
+      ? Math.max(0, Math.floor(rawCount))
+      : 0;
+
+    const previousType = this.document.system.magicType?.value || "minor";
+    const nextType = data.system.magicType?.value || previousType;
+    if (
+      nextType !== previousType
+      && data.system.magicCount.value === defaultMagicCount(previousType)
+    ) {
+      data.system.magicCount.value = defaultMagicCount(nextType);
+    }
+
     return data;
 
   }
@@ -259,6 +285,18 @@ export class SdpSpellSheet extends SdpItemSheet {
       if (!fixedGroup) return;
       fixedGroup.style.display =
         modeSelect.value === "fixed" ? "" : "none";
+    });
+
+    const magicCountInput =
+      root.querySelector("[data-memorization-magics]");
+    const costInput =
+      root.querySelector("[data-memorization-cost]");
+
+    magicCountInput?.addEventListener("input", () => {
+      if (!costInput) return;
+      const xp = Number(costInput.dataset.xpPerMagic) || MEMORIZATION_XP_PER_MAGIC;
+      const count = Math.max(0, Math.floor(Number(magicCountInput.value) || 0));
+      costInput.value = `${count * xp} XP`;
     });
 
     // =========================

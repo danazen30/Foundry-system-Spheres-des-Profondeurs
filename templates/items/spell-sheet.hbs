@@ -116,6 +116,33 @@
 
     <div class="form-group">
 
+      <label>{{localize "SDP.MemorizationMagics"}}</label>
+
+      <input
+        type="number"
+        min="0"
+        step="1"
+        name="system.magicCount.value"
+        value="{{system.magicCount.value}}"
+        data-memorization-magics>
+
+    </div>
+
+    <div class="form-group">
+
+      <label>{{localize "SDP.MemorizationCost"}}</label>
+
+      <input
+        type="text"
+        value="{{memorizationCost}} XP"
+        readonly
+        data-memorization-cost
+        data-xp-per-magic="{{memorizationXpPerMagic}}">
+
+    </div>
+
+    <div class="form-group">
+
       <label>{{localize "SDP.Power"}}</label>
 
       <input

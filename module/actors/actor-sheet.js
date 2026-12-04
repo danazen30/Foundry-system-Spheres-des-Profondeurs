@@ -7,6 +7,10 @@ import {
 import { SDP } from "../system/config.js";
 import { SimpleDialog } from "../apps/simple-dialog.js";
 import { SdpSpell } from "../combat/spell.js";
+import {
+  memorizationXpCost,
+  resolveMagicCount
+} from "../items/spell-memorization.js";
 import { SdpConditionEngine } from "../system/condition-engine.js";
 import {
   getLocalizedInjurySeverity,
@@ -953,9 +957,165 @@ async _toggleSpellMemory(event) {
 
   const current = item.system.memorized?.value ?? false;
 
-  await item.update({
-    "system.memorized.value": !current
+  if (current) {
+    event.currentTarget.checked = true;
+    this._askForgetSpell(item);
+    return;
+  }
+
+  const cost = memorizationXpCost(resolveMagicCount(item));
+
+  if (cost <= 0) {
+    await item.update({ "system.memorized.value": true });
+    return;
+  }
+
+  if (game.user.isGM) {
+    this._askMemorizationPayment(item, cost);
+    return;
+  }
+
+  await this._paySpellMemorization(item, cost);
+
+}
+
+_askMemorizationPayment(item, cost) {
+
+  const name = foundry.utils.escapeHTML(getActorItemDisplayName(item));
+
+  new SimpleDialog({
+    title: game.i18n.localize("SDP.MemorizeSpell"),
+    content: `<p>${game.i18n.format("SDP.MemorizeSpellPrompt", { name, cost })}</p>`,
+    buttons: {
+      free: {
+        label: game.i18n.localize("SDP.MemorizeFree"),
+        callback: async () => {
+          await item.update({
+            "system.memorized.value": true,
+            "system.memorizationSpent.value": 0
+          });
+        }
+      },
+      pay: {
+        label: game.i18n.format("SDP.MemorizePay", { cost }),
+        callback: async () => {
+          await this._paySpellMemorization(item, cost);
+        }
+      }
+    }
+  }).render(true);
+
+}
+
+async _paySpellMemorization(item, cost) {
+
+  const xp = this.actor.system.details?.experience ?? {};
+  const available = Number(xp.total || 0) - Number(xp.spent || 0);
+
+  if (available < cost) {
+    ui.notifications.warn(
+      game.i18n.format("SDP.NotEnoughXPMemorize", { cost })
+    );
+    return;
+  }
+
+  await this.actor.update({
+    "system.details.experience.spent": Number(xp.spent || 0) + cost
   });
+
+  await item.update({
+    "system.memorized.value": true,
+    "system.memorizationSpent.value": cost
+  });
+
+  await this._addXPLog({
+    type: "spend",
+    amount: cost,
+    targetType: "spell",
+    targetRef: item.id,
+    targetSuffix: "SDP.SpellMemorized"
+  });
+
+}
+
+_memorizationPaid(item) {
+
+  const raw = item._source?.system?.memorizationSpent;
+  if (raw == null || raw === "") {
+    return memorizationXpCost(resolveMagicCount(item));
+  }
+
+  const value = typeof raw === "object" ? raw.value : raw;
+  const paid = Number(value);
+  return Number.isFinite(paid) ? Math.max(0, paid) : 0;
+
+}
+
+_askForgetSpell(item) {
+
+  const name = foundry.utils.escapeHTML(getActorItemDisplayName(item));
+  const cost = this._memorizationPaid(item);
+  const content = cost > 0
+    ? game.i18n.format("SDP.ForgetSpellPrompt", { name, cost })
+    : game.i18n.format("SDP.ForgetSpellPromptFree", { name });
+
+  const buttons = {
+    cancel: {
+      label: game.i18n.localize("SDP.Cancel")
+    }
+  };
+
+  if (cost > 0) {
+    buttons.refund = {
+      label: game.i18n.format("SDP.ForgetSpellRefund", { cost }),
+      callback: async () => {
+        await this._refundSpellMemorization(item, cost);
+      }
+    };
+  }
+
+  if (game.user.isGM || cost <= 0) {
+    buttons.forget = {
+      label: cost > 0
+        ? game.i18n.localize("SDP.ForgetSpellNoXP")
+        : game.i18n.localize("SDP.Confirm"),
+      callback: async () => {
+        await this._refundSpellMemorization(item, 0);
+      }
+    };
+  }
+
+  new SimpleDialog({
+    title: game.i18n.localize("SDP.ForgetSpell"),
+    content: `<p>${content}</p>`,
+    buttons
+  }).render(true);
+
+}
+
+async _refundSpellMemorization(item, cost) {
+
+  if (cost > 0) {
+    const xp = this.actor.system.details?.experience ?? {};
+    await this.actor.update({
+      "system.details.experience.spent": Math.max(0, Number(xp.spent || 0) - cost)
+    });
+  }
+
+  await item.update({
+    "system.memorized.value": false,
+    "system.memorizationSpent.value": 0
+  });
+
+  if (cost > 0) {
+    await this._addXPLog({
+      type: "refund",
+      amount: cost,
+      targetType: "spell",
+      targetRef: item.id,
+      targetSuffix: "SDP.SpellForgotten"
+    });
+  }
 
 }
 

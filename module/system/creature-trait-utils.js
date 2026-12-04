@@ -11,7 +11,8 @@ export const CREATURE_TRAIT_KEYS = {
   voidCreature: "voidCreature",
   thickSkin: "thickSkin",
   scales: "scales",
-  carapace: "carapace"
+  carapace: "carapace",
+  intoxicated: "intoxicated"
 };
 
 /**
@@ -76,6 +77,59 @@ export function isToggleableTraitKey(key) {
 export function isToggleableTrait(item) {
   return item?.type === "trait"
     && isToggleableTraitKey(resolveTraitKey(item));
+}
+
+const ROMAN_VALUES = {
+  I: 1,
+  V: 5,
+  X: 10,
+  L: 50,
+  C: 100,
+  D: 500,
+  M: 1000
+};
+
+/**
+ * Indice numérique : "2" ou "II". null si le texte n'est pas un nombre.
+ */
+export function parseIndexNumber(raw) {
+
+  const text = String(raw ?? "").trim().toUpperCase();
+  if (!text) return null;
+  if (/^\d+$/.test(text)) return Number(text);
+  if (!/^[IVXLCDM]+$/.test(text)) return null;
+
+  let total = 0;
+  let prev = 0;
+
+  for (let i = text.length - 1; i >= 0; i--) {
+    const value = ROMAN_VALUES[text[i]];
+    if (!value) return null;
+    if (value < prev) total -= value;
+    else {
+      total += value;
+      prev = value;
+    }
+  }
+
+  return total > 0 ? total : null;
+
+}
+
+/**
+ * Les effets de caractéristique d'Alcoolisé valent leur montant × indice (1 à 3).
+ * Sans indice lisible, le montant reste celui de l'effet.
+ */
+export function getTraitAttributeEffectMultiplier(item) {
+
+  if (item?.type !== "trait") return 1;
+  if (resolveTraitKey(item) !== CREATURE_TRAIT_KEYS.intoxicated) return 1;
+
+  const parsed = parseIndexNumber(item.system?.index);
+  if (parsed == null) return 1;
+
+  return Math.min(3, Math.max(0, parsed));
+
 }
 
 /**

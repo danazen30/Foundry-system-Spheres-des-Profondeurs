@@ -16,6 +16,7 @@ import {
   CREATURE_TRAIT_KEYS,
   getActiveTraitAttackBonus,
   getActiveTraitAttributeBonus,
+  getTraitAttributeEffectMultiplier,
   getTraitIndexTotal
 } from "../system/creature-trait-utils.js";
 import {
@@ -424,7 +425,7 @@ getInspirationDisplay() {
    */
   static isRuntimeAttributeEffectKey(key) {
     if (!key || typeof key !== "string") return false;
-    return /^system\.attributes\.[a-zA-Z]+\.(initial|advances|levelBonus|value|bonus|itemModifier|totalModifier|encumbranceModifier|sizeModifier)$/.test(key)
+    return /^system\.attributes\.[a-zA-Z]+\.(initial|advances|levelBonus|value|bonus|modifier|itemModifier|totalModifier|encumbranceModifier|sizeModifier|effectModifier|displayedModifier)$/.test(key)
       || /^system\.attributes\.[a-zA-Z]+$/.test(key);
   }
 
@@ -495,7 +496,6 @@ getInspirationDisplay() {
 
         if (!change.key) continue;
         if (change.key.startsWith("system.conditions")) continue;
-        if (change.key.endsWith(".modifier")) continue;
 
         if (initialOnly) {
           if (change.key !== initialKey) continue;
@@ -506,7 +506,11 @@ getInspirationDisplay() {
           continue;
         }
 
-        total += Number(change.value || 0);
+        let amount = Number(change.value || 0);
+        if (source?.documentName === "Item") {
+          amount *= getTraitAttributeEffectMultiplier(source);
+        }
+        total += amount;
 
       }
 
@@ -992,6 +996,8 @@ attr.armorTraitModifier = armorTraitMod;
 
 const traitMod = getActiveTraitAttributeBonus(this, key);
 attr.traitModifier = traitMod;
+attr.effectModifier = itemMod;
+attr.displayedModifier = manualMod + itemMod;
 
 attr.totalModifier = manualMod + itemMod + sizeMod + traitMod + armorTraitMod;
 

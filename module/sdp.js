@@ -99,7 +99,8 @@ import {
   registerPackMigrationSettings,
   removeTradeAlchemistSkill,
   renameIntendCareer,
-  removeLuckyAndStubbornCareerTalents
+  removeLuckyAndStubbornCareerTalents,
+  fillSpellMagicCounts
 } from "./system/pack-migrations.js";
 import { SdpMount } from "./system/mount-utils.js";
 
@@ -868,6 +869,7 @@ await indexSdpItemPacks();
 await removeTradeAlchemistSkill();
 await renameIntendCareer();
 await removeLuckyAndStubbornCareerTalents();
+await fillSpellMagicCounts();
 
 localizeAllSdpCompendiumIndices(
   SDP_ROLLTABLE_LOCALIZATION

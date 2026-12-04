@@ -199,10 +199,13 @@ function registerAttributeModifiers(sheet, root) {
 
       const value =
         Number(input.value) || 0;
+      const automatic = Number(
+        sheet.document.system.attributes?.[key]?.effectModifier || 0
+      );
 
       await sheet.document.update({
         [`system.attributes.${key}.modifier`]:
-          value
+          value - automatic
       });
 
     });

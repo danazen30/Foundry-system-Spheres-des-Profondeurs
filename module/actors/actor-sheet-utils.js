@@ -25,6 +25,7 @@ export function resolveXPLogTarget(actor, entry) {
     entry.targetType === "skill"
     || entry.targetType === "talent"
     || entry.targetType === "career"
+    || entry.targetType === "spell"
   ) {
 
     const item =
