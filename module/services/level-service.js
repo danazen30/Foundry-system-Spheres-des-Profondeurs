@@ -47,4 +47,45 @@ export class SdpLevelService {
   return this.getLevelFromXP(xp);
 }
 
+  /**
+   * Premier niveau encore non validé, dans l'ordre.
+   * L'XP peut autoriser plusieurs paliers : ils se prennent un par un.
+   */
+  static getNextPendingLevel(actor) {
+
+    const available = this.getAvailableLevel(actor);
+    const progression = actor.system.details?.levelProgression ?? [];
+    const done = new Set(progression.map(entry => Number(entry.level)));
+
+    if (!done.has(0)) return 0;
+
+    for (let level = 1; level <= available; level++) {
+      if (!done.has(level)) return level;
+    }
+
+    return null;
+
+  }
+
+  /**
+   * Premier palier absent de la progression, de 0 jusqu'à maxLevel inclus.
+   * Utilisé quand le niveau est choisi à la main (PNJ).
+   */
+  static getNextMissingLevel(actor, maxLevel) {
+
+    const cap = Math.floor(Number(maxLevel));
+    if (!Number.isFinite(cap) || cap < 0) return null;
+
+    const progression = actor.system.details?.levelProgression ?? [];
+    const done = new Set(progression.map(entry => Number(entry.level)));
+    const limit = Math.min(5, cap);
+
+    for (let level = 0; level <= limit; level++) {
+      if (!done.has(level)) return level;
+    }
+
+    return null;
+
+  }
+
 }

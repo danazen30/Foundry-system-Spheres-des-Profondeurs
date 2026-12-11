@@ -471,7 +471,7 @@ export function registerXPListeners(sheet, root) {
   root.querySelectorAll('[data-action="levelUp"]').forEach(el => {
 
     el.addEventListener("click", () => {
-      if (!game.user.isGM) return;
+      if (!game.user.isGM && !sheet.document.isOwner) return;
       sheet._onLevelUp();
     });
 

@@ -16,7 +16,17 @@
 {{#unless isLimitedObserver}}
    <!-- LEVEL -->
 <div class="npc-level">
-  {{localize "SDP.Level"}} : {{actor.system.details.level}}
+  <label>
+    {{localize "SDP.Level"}}
+    <input
+      type="number"
+      data-npc-level
+      value="{{actor.system.details.level}}"
+      min="0"
+      max="5"
+      step="1"
+      {{#unless user.isGM}}readonly{{/unless}}>
+  </label>
 </div>
 
 <!-- ENCUMBRANCE -->

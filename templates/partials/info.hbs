@@ -85,10 +85,21 @@
 
       <div class="resource-row">
         <label>{{localize "SDP.Sign"}}</label>
-        {{#if sign}}
-          <span>{{sign.displayName}}</span>
+        {{#if user.isGM}}
+          <select class="sign-select" data-sign-select data-current="{{signSelectCurrent}}">
+            <option value="" {{#unless signSelectCurrent}}selected{{/unless}}>
+              {{localize "SDP.NoSign"}}
+            </option>
+            {{#each signChoices}}
+              <option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+            {{/each}}
+          </select>
         {{else}}
-          <span>{{localize "SDP.NoSign"}}</span>
+          {{#if sign}}
+            <span>{{sign.displayName}}</span>
+          {{else}}
+            <span>{{localize "SDP.NoSign"}}</span>
+          {{/if}}
         {{/if}}
       </div>
 
@@ -331,7 +342,7 @@
 
   {{#if canLevelUp}}
     <div class="level-up">
-      <button data-action="levelUp" {{#unless user.isGM}}disabled{{/unless}}>
+      <button type="button" data-action="levelUp" {{#unless canPerformLevelUp}}disabled{{/unless}}>
         {{localize "SDP.LevelUpAvailable"}} → {{availableLevel}}
       </button>
     </div>

@@ -39,9 +39,15 @@ import {
   resolveItemRef,
   getLocalizedSignLevelDescription
 } from "../system/item-localization.js";
-import { isToggleableTrait } from "../system/creature-trait-utils.js";
+import {
+  CREATURE_TRAIT_KEYS,
+  getTraitIndexTotal,
+  isToggleableTrait
+} from "../system/creature-trait-utils.js";
 import { formatPlainTextAsHtml } from "../system/text-format.js";
 import { SdpActor } from "./actor.js";
+import { changeActorSign, getSignChoices } from "./sign-change.js";
+import { syncSignAttributeBonus } from "./sign-attribute-bonus.js";
 
 const { ActorSheetV2 } = foundry.applications.sheets;
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -151,6 +157,7 @@ get isEditable() {
 
 const sign = this.document.getSign();
 const signEffects = this.actor.getSignEffects();
+const signSelect = await getSignChoices(this.document);
 
 const xpData = getXPData(this.document);
 
@@ -477,11 +484,6 @@ levelProgression = storedProgression.map(data => {
   levelProgression.sort((a, b) => a.level - b.level);
 }
 
-const progression =
-  this.document.system.details?.levelProgression ?? [];
-
-const hasValidatedLevel0 = progression.some(l => l.level === 0);
-
 const isGM =
   game.user.isGM;
 
@@ -498,7 +500,7 @@ const isLimitedObserver =
 
   const canEditPlayerNotes =
   isGM ||
-  this.isOwner ||
+  this.document.isOwner ||
   isLimitedObserver;
 
 let sharedNpcNotes = "";
@@ -603,15 +605,18 @@ return {
   currentCareer,
   skillMap,
   user: game.user,
-  owner: this.isOwner,
+  owner: !!this.document.isOwner,
+  canPerformLevelUp: game.user.isGM || !!this.document.isOwner,
   editable: this.isEditable,
   xp: xpData,
   sign,
+  signChoices: signSelect.choices,
+  signSelectCurrent: signSelect.current,
   signEffects,
   inspiration: this.actor.getInspirationDisplay(),
-  canLevelUp:(  currentLevel === 0 &&  !hasValidatedLevel0) ||
-  game.sdp.level.canLevelUp(this.actor),
-  availableLevel: game.sdp.level.getAvailableLevel(this.actor),
+  canLevelUp: this.actor.type !== "npc"
+    && game.sdp.level.getNextPendingLevel(this.actor) !== null,
+  availableLevel: game.sdp.level.getNextPendingLevel(this.actor),
   levelProgression,
   xpBar,
   spellsMinor,
@@ -1180,6 +1185,26 @@ SdpRoll.openDialog({
 
   const root = this.element;
 
+  syncSignAttributeBonus(this.actor);
+
+  const levelInput = root.querySelector("[data-npc-level]");
+  levelInput?.addEventListener("change", (event) => {
+    event.stopPropagation();
+    this._syncNpcLevel(event.currentTarget);
+  });
+  levelInput?.addEventListener("focusout", (event) => {
+    this._syncNpcLevel(event.currentTarget);
+  });
+
+  const signSelect = root.querySelector("[data-sign-select]");
+  signSelect?.addEventListener("change", async (event) => {
+    event.stopPropagation();
+    const select = event.currentTarget;
+    const previous = select.dataset.current ?? "";
+    const applied = await changeActorSign(this.actor, select.value);
+    if (!applied && select.isConnected) select.value = previous;
+  });
+
   // =========================
 // PREVENT ENTER SUBMIT
 // =========================
@@ -1280,43 +1305,94 @@ await this.render(false);
 
 }
   
-_onLevelUp() {
+async _syncNpcLevel(input) {
 
-  if (!game.user.isGM) return;
+  if (this.actor.type !== "npc" || !game.user.isGM) return;
+  if (this._syncingNpcLevel) return;
+  if (document.getElementById("level-up-app")) return;
+  this._syncingNpcLevel = true;
 
-  const actor = this.document;
+  try {
 
-  let newLevel;
+    let target = Math.floor(Number(input.value));
+    if (!Number.isFinite(target)) target = 0;
+    target = Math.min(5, Math.max(0, target));
 
-  // =========================
-  // FIRST CHARACTER CREATION
-  // =========================
+    const actor = this.actor;
+    const progression = foundry.utils.deepClone(
+      actor.system.details?.levelProgression ?? []
+    );
+    const removed = progression.filter(entry => Number(entry.level) > target);
+    const kept = progression
+      .filter(entry => Number(entry.level) <= target)
+      .sort((a, b) => Number(a.level) - Number(b.level));
 
-  if ((actor.system.details?.level ?? 0) === 0) {
+    if (removed.length) {
 
-    const progression =
-      actor.system.details?.levelProgression ?? [];
+      const hpLoss = removed.reduce(
+        (sum, entry) => sum + (Number(entry.hp) || 0),
+        0
+      );
+      const levelBonus = Math.max(
+        0,
+        (Number(actor.system.health?.levelBonus) || 0) - hpLoss
+      );
+      const updates = {
+        "system.details.level": target,
+        "system.details.levelProgression": kept,
+        "system.health.levelBonus": levelBonus
+      };
 
-    // si aucun niveau encore appliqué
-    if (progression.length === 0) {
-      newLevel = 0;
-    } else {
-      newLevel = game.sdp.level.getAvailableLevel(actor);
+      const anatomy = getTraitIndexTotal(
+        actor,
+        CREATURE_TRAIT_KEYS.particularAnatomy
+      );
+
+      if (anatomy <= 0) {
+        const newMax = Math.max(
+          0,
+          (Number(actor.system.health?.max) || 0) - hpLoss
+        );
+        updates["system.health.value"] = Math.min(
+          Number(actor.system.health?.value) || 0,
+          newMax
+        );
+      }
+
+      await actor.update(updates);
+      await syncSignAttributeBonus(actor);
+
     }
 
+    const nextLevel = game.sdp.level.getNextMissingLevel(actor, target);
+
+    if (nextLevel === null) {
+      if (Number(actor.system.details?.level ?? 0) !== target) {
+        await actor.update({ "system.details.level": target });
+      }
+      await syncSignAttributeBonus(actor);
+      return;
+    }
+
+    const app = new game.sdp.levelUpApp(actor, nextLevel, {
+      throughLevel: target
+    });
+    await app.render(true);
+
+  } finally {
+    this._syncingNpcLevel = false;
   }
 
-  // =========================
-  // NORMAL LEVEL UP
-  // =========================
+}
 
-  else {
+_onLevelUp() {
 
-    newLevel = game.sdp.level.getAvailableLevel(actor);
+  if (!game.user.isGM && !this.document.isOwner) return;
 
-  }
+  const newLevel = game.sdp.level.getNextPendingLevel(this.document);
+  if (newLevel === null) return;
 
-  const app = new game.sdp.levelUpApp(actor, newLevel);
+  const app = new game.sdp.levelUpApp(this.document, newLevel);
   app.render(true);
 
 }

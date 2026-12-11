@@ -1,43 +1,74 @@
-<div class="level-up-container" style="max-height: 350px; overflow-y: auto;">
+<div class="level-up-container">
 
   <h2>
     {{localize "SDP.LevelUp"}}
     → {{level}}
   </h2>
 
-  <p>{{localize "SDP.HealthGain"}}:</p>
+  <p>{{localize "SDP.HealthGain"}} : {{dice}}</p>
 
-  <button data-action="roll">
-    {{localize "SDP.Roll"}} {{dice}}
-  </button>
+  {{#if baseLocked}}
+    <p class="level-up-result">{{baseHP}}</p>
+  {{else}}
+  {{#if baseRolling}}
+    <p>{{localize "SDP.RollInProgress"}}</p>
+  {{else}}
+    <div data-level-part="base">
+      <button type="button" data-action="roll">
+        {{localize "SDP.Roll"}} {{dice}}
+      </button>
+      <button type="button" data-action="average">
+        {{localize "SDP.TakeAverage"}} ({{average}})
+      </button>
+      {{#if isGM}}
+        <div class="level-up-manual">
+          <label>{{localize "SDP.ManualResult"}}</label>
+          <input type="number" data-manual="base" min="0" step="1">
+          <button type="button" data-action="manual-base">
+            {{localize "SDP.Confirm"}}
+          </button>
+        </div>
+      {{/if}}
+    </div>
+  {{/if}}
+  {{/if}}
 
-  <button data-action="average">
-    {{localize "SDP.TakeAverage"}} ({{average}})
-  </button>
+  {{#if signDice}}
+    <hr>
+    <h3>{{localize "SDP.SignBonus"}}</h3>
+    <p>{{localize "SDP.Dice"}} : {{signDice}}</p>
 
-{{#if (ne signDice null)}}
+    {{#if signLocked}}
+      <p class="level-up-result">{{signHP}}</p>
+    {{else}}
+    {{#if signRolling}}
+      <p>{{localize "SDP.RollInProgress"}}</p>
+    {{else}}
+      <div data-level-part="sign">
+        <button type="button" data-action="sign-roll">
+          {{localize "SDP.RollSign"}}
+        </button>
+        <button type="button" data-action="sign-average">
+          {{localize "SDP.AverageSign"}} ({{signAverage}})
+        </button>
+        {{#if isGM}}
+          <div class="level-up-manual">
+            <label>{{localize "SDP.ManualResult"}}</label>
+            <input type="number" data-manual="sign" min="0" step="1">
+            <button type="button" data-action="manual-sign">
+              {{localize "SDP.Confirm"}}
+            </button>
+          </div>
+        {{/if}}
+      </div>
+    {{/if}}
+    {{/if}}
+  {{/if}}
+
   <hr>
 
-  <h3>{{localize "SDP.SignBonus"}}</h3>
-
-  <p>
-    {{localize "SDP.Dice"}}:
-    {{signDice}}
-  </p>
-
-  <button data-action="sign-roll">
-    {{localize "SDP.RollSign"}}
+  <button type="button" data-action="confirm">
+    {{localize "SDP.ConfirmLevelUp"}}
   </button>
-
-  <button data-action="sign-average">
-    {{localize "SDP.AverageSign"}} ({{signAverage}})
-  </button>
-{{/if}}
-
-<hr>
-
-<button data-action="confirm">
-  {{localize "SDP.ConfirmLevelUp"}}
-</button>
 
 </div>

@@ -1,0 +1,26 @@
+<div class="sign-change">
+
+  <p>{{localize "SDP.SignHpPrompt"}}</p>
+
+  {{#each levels}}
+    <div class="sign-change-level">
+      <strong>{{localize "SDP.Level"}} {{level}}</strong>
+      <span>{{formula}}</span>
+      <div class="sign-change-actions">
+        <button type="button" data-action="roll" data-level="{{level}}" data-formula="{{formula}}">
+          {{localize "SDP.Roll"}}
+        </button>
+        <button type="button" data-action="average" data-level="{{level}}" data-formula="{{formula}}">
+          {{localize "SDP.TakeAverage"}} ({{average}})
+        </button>
+        <span data-result="{{level}}"></span>
+      </div>
+    </div>
+  {{/each}}
+
+  <div class="sign-change-confirm">
+    <button type="button" data-action="confirm">{{localize "SDP.Confirm"}}</button>
+    <button type="button" data-action="cancel">{{localize "SDP.Cancel"}}</button>
+  </div>
+
+</div>
